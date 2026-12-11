@@ -274,13 +274,29 @@ const SHARED_DDL_STATEMENTS = [
 
 async function initSchema(): Promise<void> {
   if (isPostgres()) {
-    const pool = getPool();
-    for (const stmt of SHARED_DDL_STATEMENTS) {
-      await pool.query(stmt);
+    const client = await getPool().connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(843425530)");
+      for (const stmt of SHARED_DDL_STATEMENTS) {
+        await client.query(stmt);
+      }
+      // The app handles authorization itself and connects as the table owner.
+      // Block direct access through the Supabase Data API without adding policies.
+      for (const stmt of SHARED_DDL_STATEMENTS) {
+        const table = /^CREATE TABLE IF NOT EXISTS (\w+)/.exec(stmt)?.[1];
+        if (table) await client.query(`ALTER TABLE ${table} ENABLE ROW LEVEL SECURITY`);
+      }
+      await client.query(`ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding_model TEXT`);
+      await client.query(`ALTER TABLE quiz_questions ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0`);
+      await client.query(`ALTER TABLE tutor_messages ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0`);
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw error;
+    } finally {
+      client.release();
     }
-    await pool.query(`ALTER TABLE document_chunks ADD COLUMN IF NOT EXISTS embedding_model TEXT`);
-    await pool.query(`ALTER TABLE quiz_questions ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0`);
-    await pool.query(`ALTER TABLE tutor_messages ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0`);
     return;
   }
 
