@@ -11,6 +11,19 @@ export const dynamic = "force-dynamic";
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await currentUser();
-  const profile = user ? row<{ preferred_language:string; preferred_theme:string }>("SELECT preferred_language,preferred_theme FROM profiles WHERE user_id=?",user.id) : null;
-  return <html lang={profile?.preferred_language === "bn" ? "bn" : "en"} data-theme={profile?.preferred_theme === "light" ? "light" : "dark"} suppressHydrationWarning><body>{children}</body></html>;
+  const profile = user
+    ? await row<{ preferred_language: string; preferred_theme: string }>(
+        "SELECT preferred_language,preferred_theme FROM profiles WHERE user_id=?",
+        user.id,
+      )
+    : null;
+  return (
+    <html
+      lang={profile?.preferred_language === "bn" ? "bn" : "en"}
+      data-theme={profile?.preferred_theme === "light" ? "light" : "dark"}
+      suppressHydrationWarning
+    >
+      <body>{children}</body>
+    </html>
+  );
 }

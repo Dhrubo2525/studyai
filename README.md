@@ -1,109 +1,199 @@
-# LearnSphere AI — Syllabus to Study
+<div align="center">
 
-LearnSphere turns a student's syllabus into reviewed topics, a checked study plan, a document-grounded tutor, quizzes, and saved learning progress. It is the existing Next.js application with local Ollama inference; no OpenAI, Gemini, or Anthropic API key is required.
+# ✨ LearnSphere AI — Syllabus to Study
 
-## Architecture
+**Turn any course syllabus into an actionable study plan, a citation-grounded AI tutor, adaptive quizzes, and real mastery analytics — in English & বাংলা.**
 
-- **Web and API:** Next.js App Router, React, TypeScript, and server route handlers.
-- **AI provider boundary:** `lib/ai.ts` defines the provider interface and the enabled Ollama adapter. The adapter only accepts loopback URLs, so inference cannot silently be sent to a cloud host. Chat uses Ollama's `/api/chat`; vectors use `/api/embed`.
-- **Local models:** `qwen2.5:7b` generates answers, topic suggestions, study effort estimates, quizzes, explanations, and adaptive recommendations. `qwen3-embedding:0.6b` powers semantic retrieval. Qwen3 Embedding is multilingual and supports more than 100 languages.
-- **PDF and RAG:** PDF.js extracts selectable PDF text locally; TXT files are decoded locally. Text is chunked with the original page number. The first retrieval for a course creates local vectors and saves them with the model name and Ollama model digest. Existing or mismatched vectors are regenerated before similarity search. Search is scoped by signed-in user and course, and citations are made from stored document/page metadata.
-- **Identity and database:** local email/password accounts, scrypt password hashes, opaque HttpOnly sessions, and SQLite through Node's built-in `node:sqlite`. Schema initialization and the embedding metadata migration preserve existing course and document rows.
-- **Private uploads:** files are stored outside `public/` under `data/uploads/<user-id>/`. Uploads are limited to 15 MB and 100 pages.
-- **Study plans and progress:** schedules are capacity checked before and during approval. Quiz scoring and mastery values are computed from saved answers; local AI provides study effort estimates and adaptive review guidance.
-- **Product interface:** English and Bangla, light and dark themes, responsive workspace, dashboard, courses, tutor, planner, quiz center, and progress analytics.
+<p>
+  <img src="https://img.shields.io/badge/Next.js-15-000000?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
+  <img src="https://img.shields.io/badge/React-19-149ECA?style=for-the-badge&logo=react&logoColor=white" alt="React 19" />
+  <img src="https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/Database-PostgreSQL%20%7C%20SQLite-336791?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL and SQLite" />
+  <img src="https://img.shields.io/badge/AI-Gemini%20%7C%20OpenAI%20%7C%20Ollama-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="AI Providers" />
+  <img src="https://img.shields.io/badge/Bilingual-English%20%26%20বাংলা-0F766E?style=for-the-badge" alt="English and Bangla" />
+</p>
 
-`migrations/0001_supabase.sql` is a PostgreSQL/Supabase schema reference, not the active local runtime. `migrations/0002_ollama_embeddings.sql` upgrades an existing Supabase reference database and invalidates old, incompatible vectors while preserving chunks and page references. SQLite adds `embedding_model` idempotently at startup in `lib/db.ts`; old vectors without a matching model identity are re-created from the saved text on the next retrieval.
+<p>
+  <a href="#-features">Features</a> •
+  <a href="#%EF%B8%8F-architecture">Architecture</a> •
+  <a href="#-quick-start-local">Local Setup</a> •
+  <a href="#%EF%B8%8F-cloud-deployment-vercel--supabase">Cloud Deploy</a> •
+  <a href="#-environment-variables">Configuration</a> •
+  <a href="#-validation--testing">Testing</a>
+</p>
 
-## Requirements
+</div>
 
-- Windows 10 or later, or another supported Ollama platform.
-- Node.js 24 (Node 22.13+ also includes `node:sqlite`) and npm.
-- Ollama installed and running locally.
-- About 5.4 GB of free disk space for the requested quantized chat and embedding models, plus extra space for Ollama and application data. Download sizes may vary by Ollama tag.
+---
 
-## Install Ollama and models on Windows
+## 🌟 Overview
 
-1. Install Ollama from the [official Windows download page](https://ollama.com/download/windows), then open the Ollama app. It runs a local service at `http://localhost:11434`.
-2. Open PowerShell and download both models:
+**LearnSphere AI** helps students go from raw course documents to exam readiness without guesswork:
 
-   ```powershell
-   ollama pull qwen2.5:7b
-   ollama pull qwen3-embedding:0.6b
-   ollama list
-   ```
+1. **Upload your syllabus or notes** (`.pdf` or `.txt`) — text is extracted with page numbers and headings become editable course topics.
+2. **Build a realistic, capacity-checked study plan** — set your exam date, daily study budget, preferred weekdays, and break days. Preview before saving, and never lose completed tasks on replanning.
+3. **Ask a source-grounded AI tutor** — retrieve the most relevant course passages using semantic vector search and get explanations in **English** or **বাংলা** with `[S1]` / `[S2]` page citations.
+4. **Practice & track real mastery** — generate course-grounded MCQs, score attempts on the server, and adapt your schedule automatically when a topic needs review.
 
-   The expected model names should appear in `ollama list`. Keep Ollama running while you use LearnSphere.
+---
 
-The chat model is roughly 4.7 GB and the embedding model roughly 639 MB in the current Ollama library listing. Local speed depends on available memory and GPU hardware.
+## ✨ Features
 
-## Configure and run LearnSphere
+| Area | Capabilities |
+| :--- | :--- |
+| **Course & Material Hub** | Create courses, upload selectable-text PDFs (up to 15 MB / 100 pages) or UTF-8 TXT notes, extract headings locally, or extract structured topics with AI. |
+| **Workload-Checked Planner** | Generates daily schedules across available weekdays up to the exam date, enforces per-day minute caps, preserves completed tasks, and supports break days. |
+| **RAG AI Tutor** | Per-user & per-course scoped semantic retrieval (`cosine similarity`) with model-digest vector tracking, conversation memory, and verifiable page-level citations. |
+| **Quiz Center & Mastery** | AI-generated source-grounded MCQs with explanations, server-side grading, and evidence-gated mastery (`Mastered ≥ 80%`, `Developing ≥ 60%`, `Needs Review < 60%` across ≥ 5 answers & ≥ 2 attempts). |
+| **Adaptive Study Coach** | Detects weak topics from saved quiz attempts and inserts targeted, capacity-checked `adaptive_revision` sessions with personalized coaching advice. |
+| **Bilingual & Accessible UI** | Instant **English / বাংলা** switching, **Dark / Light** themes, responsive desktop sidebar & mobile navigation, and real-time AI health banner. |
+| **Dual Runtime Ready** | Runs **100% locally** (`SQLite` + `Ollama` — zero API keys needed) OR **live in the cloud** (`PostgreSQL / Supabase` + `Supabase Storage` + `Gemini / OpenAI-compatible AI`). |
 
-From the project folder in PowerShell:
+---
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    U["Student Browser<br/>Next.js App Router (EN / বাংলা)"] --> API["Next.js Route Handlers<br/>Auth · Courses · Planner · Tutor · Quizzes"]
+
+    API --> AUTH["Custom Auth & Sessions<br/>scrypt + HttpOnly Cookies"]
+    API --> RAG["Semantic Retrieval<br/>Course-Scoped Vector Search"]
+    API --> PLAN["Deterministic Planner<br/>Daily Capacity Validation"]
+
+    API --> DB{"Database Adapter<br/>lib/db.ts"}
+    DB -->|"DATABASE_URL set"| PG["PostgreSQL / Supabase"]
+    DB -->|"Local default"| SQL["Node SQLite (WAL)"]
+
+    API --> STORE{"File Storage<br/>lib/storage.ts"}
+    STORE -->|"SUPABASE_URL set"| SB["Supabase Storage (Private)"]
+    STORE -->|"Local default"| DISK["data/uploads/&lt;user-id&gt;/"]
+
+    RAG & API --> AI{"AI Provider<br/>lib/ai.ts"}
+    AI -->|"GEMINI_API_KEY"| GEM["Google Gemini API"]
+    AI -->|"AI_API_KEY"| OAI["OpenAI-Compatible API"]
+    AI -->|"Local default"| OLL["Local Ollama (Loopback)"]
+```
+
+---
+
+## 🚀 Quick Start (Local)
+
+Run LearnSphere completely locally with **SQLite** and **Ollama** — no cloud accounts or paid API keys required.
+
+### Prerequisites
+
+- **Node.js 22.13+** (Node.js 24 recommended; includes `node:sqlite`) and **npm**
+- **Ollama** installed and running (`http://localhost:11434`) — [Download Ollama](https://ollama.com/download)
+
+### 1. Pull Local AI Models
 
 ```powershell
+ollama pull qwen2.5:7b
+ollama pull qwen3-embedding:0.6b
+ollama list
+```
+
+### 2. Install & Run
+
+```powershell
+git clone https://github.com/Dhrubo2525/studyai.git
+cd studyai
 npm.cmd install
 Copy-Item .env.example .env.local
 npm.cmd run dev
 ```
 
-Using `npm.cmd` works in PowerShell installations where script execution policy blocks `npm.ps1`. Open [http://localhost:3000](http://localhost:3000), create an account, create a course, and upload a text-based PDF or UTF-8 TXT file.
+Open **[http://localhost:3000](http://localhost:3000)**, create an account, add a course, and upload a syllabus PDF or TXT file (sample files are provided in [`examples/`](examples/)).
 
-The default `.env.local` settings are:
+> [!TIP]
+> You can also use **Google Gemini** locally instead of Ollama by setting `GEMINI_API_KEY` in `.env.local`.
 
-```dotenv
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_CHAT_MODEL=qwen2.5:7b
-OLLAMA_EMBEDDING_MODEL=qwen3-embedding:0.6b
-OLLAMA_CHAT_TIMEOUT_MS=300000
-OLLAMA_EMBEDDING_TIMEOUT_MS=300000
-```
+---
 
-No cloud AI key is needed. The app checks Ollama and both model tags in the workspace header. If Ollama is stopped, start the Ollama app. If a model is missing, the app displays the exact `ollama pull ...` command. The app reports connection and timeout errors and does not return simulated AI responses.
+## ☁️ Cloud Deployment (Vercel + Supabase)
 
-## Configuration
+LearnSphere automatically switches to serverless-compatible adapters when cloud environment variables are configured:
+
+1. **Database (`DATABASE_URL`)**: Connects via `pg` to PostgreSQL (e.g., Supabase Pooler). Tables and indexes initialize automatically and idempotently on first request.
+2. **Private File Storage (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`)**: Stores uploaded PDFs and TXT files in a private `study-materials` bucket.
+3. **Cloud AI (`GEMINI_API_KEY` or `AI_API_KEY`)**: Uses Google Gemini (`gemini-2.5-flash` + `gemini-embedding-001` at 1024 dimensions) or any OpenAI-compatible endpoint.
+
+### Deploy to Vercel
+
+1. Push your repository to GitHub or import it in Vercel.
+2. Add the following **Environment Variables** in Vercel Project Settings:
+   - `DATABASE_URL` — PostgreSQL connection string (use the Supabase IPv4 Session/Transaction Pooler URL)
+   - `SUPABASE_URL` — Your Supabase project URL *(recommended for private file uploads)*
+   - `SUPABASE_SERVICE_ROLE_KEY` — Your Supabase service role key *(server-side only)*
+   - `GEMINI_API_KEY` — Google AI Studio API key *(or `AI_API_KEY` + `AI_BASE_URL`)*
+3. Deploy — `next build` and all App Router API handlers run out of the box.
+
+---
+
+## ⚙️ Environment Variables
 
 | Variable | Default | Description |
-| --- | --- | --- |
-| `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama service. Only `localhost`, `127.0.0.1`, and `::1` are accepted. |
-| `OLLAMA_CHAT_MODEL` | `qwen2.5:7b` | Installed Ollama chat model used for generation. |
-| `OLLAMA_EMBEDDING_MODEL` | `qwen3-embedding:0.6b` | Installed Ollama embedding model used for semantic retrieval. |
-| `OLLAMA_CHAT_TIMEOUT_MS` | `300000` | Chat request timeout in milliseconds (30,000–600,000). |
-| `OLLAMA_EMBEDDING_TIMEOUT_MS` | `300000` | Embedding request timeout in milliseconds (30,000–600,000). |
+| :--- | :--- | :--- |
+| `DATABASE_URL` | *(unset → SQLite)* | PostgreSQL connection string for production/cloud deployments. |
+| `SUPABASE_URL` | *(optional)* | Supabase project URL for private file storage (`study-materials` bucket). |
+| `SUPABASE_SERVICE_ROLE_KEY` | *(optional)* | Server-side Supabase key for private storage management. |
+| `AI_PROVIDER` | `auto` | `auto`, `gemini`, `openai`, or `ollama`. |
+| `GEMINI_API_KEY` | *(optional)* | Enables Google Gemini chat & 1024-dim embeddings. |
+| `GEMINI_CHAT_MODEL` | `gemini-2.5-flash` | Gemini model used for tutoring, topic extraction, and quizzes. |
+| `GEMINI_EMBEDDING_MODEL` | `gemini-embedding-001` | Gemini embedding model used for semantic retrieval. |
+| `AI_API_KEY` / `AI_BASE_URL` | `https://api.openai.com/v1` | OpenAI-compatible API credentials (OpenAI, OpenRouter, etc.). |
+| `AI_CHAT_MODEL` / `AI_EMBEDDING_MODEL` | `gpt-4o-mini` / `text-embedding-3-small` | Model names for OpenAI-compatible providers. |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Local Ollama endpoint (loopback enforced unless `OLLAMA_ALLOW_REMOTE=true`). |
+| `OLLAMA_CHAT_MODEL` | `qwen2.5:7b` | Local Ollama chat model. |
+| `OLLAMA_EMBEDDING_MODEL` | `qwen3-embedding:0.6b` | Local Ollama embedding model. |
 
-These model settings are read only by server-side code. Never add model settings or secrets to `NEXT_PUBLIC_*` variables. Old `AI_PROVIDER`, `AI_MODEL`, and `AI_API_KEY` settings are unused and can be removed from `.env.local`.
+> [!CAUTION]
+> Never expose `DATABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, or `AI_API_KEY` with a `NEXT_PUBLIC_` prefix. All AI and database calls execute strictly on the server.
 
-## Database and private files
+---
 
-The app creates `data/learnsphere.sqlite` and `data/uploads/` on first server use. Back up both together. Keep `data/` on persistent storage, restrict access to the server process, and do not serve it as static content. The SQLite runtime adds the embedding model identity column without removing existing chunk text or page numbers. When the embedding model or its installed digest changes, stale vectors are regenerated locally before they are used.
+## 🧪 Validation & Testing
 
-The SQLite adapter is intended for development and a single self-hosted Node instance on persistent disk. Standard ephemeral/serverless deployments do not provide durable shared local files; use database and private object-storage adapters before deploying there. Configure HTTPS when exposing the app publicly so production session cookies remain secure.
-
-## Validation commands
+Run TypeScript type-checking and production build verification:
 
 ```powershell
 npm.cmd run typecheck
 npm.cmd run build
-npm.cmd start
 ```
 
-The end-to-end API smoke workflow uses temporary accounts and removes them when it finishes. With the app running on port 3100:
+Run the end-to-end smoke suite (automatically tests health, registration, course isolation, PDF/TXT extraction, study planner capacity limits, quiz scoring, topic mastery, preferences, analytics, and cleanup):
 
 ```powershell
 # Terminal 1
-npm.cmd run dev -- --port 3100
+npm.cmd run start -- -p 3100
 
 # Terminal 2
 node work/smoke.mjs
 ```
 
-AI feature checks require Ollama and both model tags to be available. The example smoke suite covers account, course, upload, planning persistence, quiz scoring, analytics, and user-data isolation; run tutor, topic extraction, generated quiz, adaptive recommendation, and English/Bangla retrieval against your installed models as well.
+---
 
-## Privacy and behavior
+## 📁 Project Structure
 
-- Every course, document, chunk, conversation, plan, quiz, and result query is scoped to the signed-in user. RAG also filters to the active course before embedding or ranking.
-- Uploaded files and extracted chunks remain in private local storage. Inference and embedding requests go only to the local Ollama loopback service.
-- Tutor citations use the actual stored file name and PDF/TXT page metadata. The model is instructed to cite only supplied labels; generated quiz source indices are mapped back to those real chunk records.
-- Quiz answers are checked on the server. Mastery is derived from saved answers, and adaptive AI recommendations use those recorded values.
-- PDF extraction needs selectable text; scanned/image-only PDFs are rejected because OCR is not included.
-- AI output can be inaccurate. Review generated topics, study time estimates, explanations, and recommendations.
+```text
+studyai/
+├── app/                    # Next.js App Router pages, layouts, and API route handlers
+│   ├── (auth)/             # Sign-in and registration routes
+│   ├── (protected)/        # Authenticated workspace views
+│   └── api/                # REST endpoints (auth, courses, docs, planner, tutor, quizzes, analytics, health)
+├── components/             # App shell, AI status banner, and workspace view components
+├── examples/               # Sample syllabus PDF and TXT files for quick testing
+├── lib/                    # Core server adapters (db, ai, auth, storage, retrieval, planner, i18n)
+├── migrations/             # PostgreSQL / Supabase reference SQL migrations
+└── work/                   # End-to-end smoke test suite (smoke.mjs) and sample generation scripts
+```
+
+---
+
+## 🔒 Privacy & Integrity
+
+- **Strict tenant isolation**: Every course, document, chunk, study plan, quiz, and conversation query filters by the authenticated user's ID.
+- **Grounded citations**: Tutor citations map directly to stored document filenames and page numbers; ungrounded general answers are explicitly labeled.
+- **Server-verified grading**: Quiz answers are graded on the server, and topic mastery is derived strictly from saved attempts.
+- **PDF requirement**: PDF extraction supports selectable-text PDFs (scanned/image-only PDFs require OCR and are rejected cleanly).

@@ -9,9 +9,16 @@ export async function POST(request: Request) {
   try {
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) return errorResponse("Enter a valid email and password.");
-    const user = row<{ id: string; email: string; password_hash: string }>("SELECT id,email,password_hash FROM users WHERE email=?", parsed.data.email.toLowerCase());
-    if (!user || !verifyPassword(parsed.data.password, user.password_hash)) return errorResponse("Email or password is incorrect.", 401);
+    const user = await row<{ id: string; email: string; password_hash: string }>(
+      "SELECT id,email,password_hash FROM users WHERE email=?",
+      parsed.data.email.toLowerCase(),
+    );
+    if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
+      return errorResponse("Email or password is incorrect.", 401);
+    }
     await createSession(user.id);
     return NextResponse.json({ user: { id: user.id, email: user.email } });
-  } catch { return errorResponse("Could not sign in. Please try again.", 500); }
+  } catch {
+    return errorResponse("Could not sign in. Please try again.", 500);
+  }
 }

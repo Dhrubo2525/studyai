@@ -2,14 +2,21 @@ import { randomUUID } from "node:crypto";
 import { run } from "@/lib/db";
 
 export type ExtractedPage = { page: number; text: string };
-export function saveChunks(documentId: string, userId: string, courseId: string, pages: ExtractedPage[]) {
-  const insert = run;
+export async function saveChunks(documentId: string, userId: string, courseId: string, pages: ExtractedPage[]) {
   for (const item of pages) {
     const normalized = item.text.replace(/\s+/g, " ").trim();
     for (let start = 0; start < normalized.length; start += 2800) {
       const part = normalized.slice(start, start + 3200).trim();
       if (!part) continue;
-      insert("INSERT INTO document_chunks (id,document_id,user_id,course_id,chunk_text,page_number) VALUES (?,?,?,?,?,?)", randomUUID(), documentId, userId, courseId, part, item.page);
+      await run(
+        "INSERT INTO document_chunks (id,document_id,user_id,course_id,chunk_text,page_number) VALUES (?,?,?,?,?,?)",
+        randomUUID(),
+        documentId,
+        userId,
+        courseId,
+        part,
+        item.page,
+      );
     }
   }
 }

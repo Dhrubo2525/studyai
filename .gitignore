@@ -4,4 +4,8 @@ node_modules/
 data/
 .env
 .env.local
+.env*.local
+.vercel/
+supabase/.temp/
+*.tmp
 npm-debug.log*
